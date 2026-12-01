@@ -6,7 +6,7 @@ A custom integration for the Oura Cloud API v2 with OAuth2, multiple accounts, 8
 
 1. In Marketplace (Home Assistant 2026.11 and later) or HACS, add `https://github.com/mkurdziel/home-assistant-oura-v2` as a custom **Integration** repository and download Oura V2. Alternatively, copy `custom_components/oura/` into your Home Assistant configuration's `custom_components/` directory.
 2. Restart Home Assistant.
-3. Create an OAuth application in the [Oura developer console](https://cloud.ouraring.com/oauth/applications). Register the callback URL shown by Home Assistant, normally `https://my.home-assistant.io/redirect/oauth` when My Home Assistant is enabled.
+3. Create an OAuth application in the [Oura Developer Portal](https://developer.ouraring.com/). Register the callback URL shown by Home Assistant, normally `https://my.home-assistant.io/redirect/oauth` when My Home Assistant is enabled.
 4. Open **Settings → Devices & services → Add integration → Oura V2**, enter the application's client ID and secret, and authorize your account.
 
 The integration explicitly requests `email personal daily heartrate workout session tag spo2 heart_health`. Personal information access is required to identify the account. Optional permissions may be declined; affected entities become unavailable while the remaining collections continue updating. Applications are subject to Oura's user limits and approval process. API data availability also depends on membership, ring features, and consent. Personal access tokens are no longer supported.

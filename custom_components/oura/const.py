@@ -3,7 +3,8 @@ from __future__ import annotations
 DOMAIN = "oura"
 
 OAUTH_AUTHORIZE_URL = "https://cloud.ouraring.com/oauth/authorize"
-OAUTH_TOKEN_URL = "https://api.ouraring.com/oauth/token"
+OAUTH_TOKEN_URL = "https://moi.ouraring.com/oauth/v2/ext/oauth-token"
+LEGACY_OAUTH_TOKEN_URL = "https://api.ouraring.com/oauth/token"
 
 API_BASE = "https://api.ouraring.com/v2"
 SANDBOX_API_BASE = "https://api.ouraring.com/v2/sandbox"
