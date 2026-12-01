@@ -59,6 +59,17 @@ async def test_duplicate_account_aborts(hass, response, mock_config_entry):
     assert caught.value.reason == "already_configured"
 
 
+async def test_duplicate_legacy_email_aborts(hass, response, mock_config_entry):
+    entry = mock_config_entry(domain=DOMAIN, unique_id="test@example.invalid", data=TOKEN)
+    entry.add_to_hass(hass)
+    with patch(
+        "custom_components.oura.config_flow.config_entry_oauth2_flow.async_oauth2_request",
+        AsyncMock(return_value=response(body={"id": "account-1", "email": "TEST@example.invalid"})),
+    ):
+        result = await flow(hass).async_oauth_create_entry(TOKEN)
+    assert result["reason"] == "already_configured"
+
+
 @pytest.mark.parametrize(
     ("reply", "reason"), [(403, "missing_personal_permission"), (401, "oauth_unauthorized")]
 )
@@ -71,9 +82,10 @@ async def test_identity_request_errors(hass, response, reply, reason):
     assert result["reason"] == reason
 
 
-async def test_reauth_updates_original_entry(hass, response, mock_config_entry):
+@pytest.mark.parametrize("unique_id", ["account-1", "private@example.invalid"])
+async def test_reauth_updates_original_entry(hass, response, mock_config_entry, unique_id):
     entry = mock_config_entry(
-        domain=DOMAIN, unique_id="account-1", data={**TOKEN, "keep": "original"}
+        domain=DOMAIN, unique_id=unique_id, data={**TOKEN, "keep": "original"}
     )
     entry.add_to_hass(hass)
     instance = flow(hass, entry)
@@ -82,13 +94,16 @@ async def test_reauth_updates_original_entry(hass, response, mock_config_entry):
     with (
         patch(
             "custom_components.oura.config_flow.config_entry_oauth2_flow.async_oauth2_request",
-            AsyncMock(return_value=response(body={"id": "account-1"})),
+            AsyncMock(
+                return_value=response(body={"id": "account-1", "email": "Private@Example.invalid"})
+            ),
         ),
         patch.object(hass.config_entries, "async_reload", AsyncMock()) as reload,
     ):
         result = await instance.async_oauth_create_entry(replacement)
         await hass.async_block_till_done()
     assert result["reason"] == "reauth_successful"
+    assert entry.unique_id == "account-1"
     assert entry.data["token"]["access_token"] == "new-synthetic-token"
     assert entry.data["keep"] == "original"
     assert len(hass.config_entries.async_entries(DOMAIN)) == 1

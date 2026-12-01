@@ -20,6 +20,7 @@ from .const import (
     DOMAIN,
     OAUTH_SCOPES_DEFAULT,
 )
+from .identity import account_matches, entry_matches_account
 
 _LOGGER = logging.getLogger(__name__)
 OPTIONS_AUTO_RELOAD = hasattr(config_entries, "OptionsFlowWithReload")
@@ -69,16 +70,32 @@ class OAuth2FlowHandler(config_entry_oauth2_flow.AbstractOAuth2FlowHandler, doma
             if response is not None:
                 response.release()
         user_id = user_id.lower()
+        email = personal.get("email")
         data = {**data, "user_id": user_id}
         if self.source == config_entries.SOURCE_REAUTH:
             entry = self._reauth_config_entry()
-            if user_id != self._reauth_user_id:
+            if self._reauth_user_id is None or not account_matches(
+                self._reauth_user_id,
+                user_id,
+                email,
+                allow_legacy_email=not entry.data.get("user_id"),
+            ):
                 return self.async_abort(reason="wrong_account")
+            if any(
+                other.entry_id != entry.entry_id and entry_matches_account(other, user_id, email)
+                for other in self.hass.config_entries.async_entries(DOMAIN)
+            ):
+                return self.async_abort(reason="already_configured")
             return self.async_update_reload_and_abort(
                 entry, unique_id=user_id, data={**entry.data, **data}
             )
         await self.async_set_unique_id(user_id)
         self._abort_if_unique_id_configured()
+        if any(
+            entry_matches_account(entry, user_id, email)
+            for entry in self.hass.config_entries.async_entries(DOMAIN)
+        ):
+            return self.async_abort(reason="already_configured")
         return self.async_create_entry(title="Oura V2", data=data)
 
     def _reauth_config_entry(self):
@@ -87,7 +104,7 @@ class OAuth2FlowHandler(config_entry_oauth2_flow.AbstractOAuth2FlowHandler, doma
 
     async def async_step_reauth(self, entry_data: dict[str, Any]):
         entry = self._reauth_config_entry()
-        self._reauth_user_id = entry.unique_id or entry.data.get("user_id")
+        self._reauth_user_id = entry.data.get("user_id") or entry.unique_id
         if self._reauth_user_id is None:
             # Legacy entries did not store identity, but their account device did.
             registry = device_registry.async_get(self.hass)

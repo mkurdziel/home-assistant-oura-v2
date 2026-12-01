@@ -11,7 +11,7 @@ A custom integration for the Oura Cloud API v2 with OAuth2, multiple accounts, 8
 
 The integration explicitly requests `email personal daily heartrate workout session tag spo2 heart_health`. Personal information access is required to identify the account. Optional permissions may be declined; affected entities become unavailable while the remaining collections continue updating. Applications are subject to Oura's user limits and approval process. API data availability also depends on membership, ring features, and consent. Personal access tokens are no longer supported.
 
-Each account has a stable Oura user ID. Adding the same account twice is prevented. Reauthentication checks the original account and updates its entry, preserving entity identifiers. Existing installations without a stored user ID are adopted during setup; an expired legacy entry can recover identity from its existing Oura device. Use Home Assistant's **Reauthenticate** action to renew consent when enabling additional data permissions.
+Each account has a stable Oura user ID. Adding the same account twice is prevented. Reauthentication checks the original account and updates its entry, preserving entity identifiers. An entry that used the account email can migrate to the stable ID when Oura returns the matching email. An expired legacy entry can recover its identity from its existing Oura device. Use Home Assistant's **Reauthenticate** action to renew consent when enabling additional data permissions.
 
 ## Available data
 

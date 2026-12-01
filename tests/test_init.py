@@ -2,6 +2,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import entity_registry as er
 
 from custom_components.oura.const import DOMAIN
 from custom_components.oura.diagnostics import async_get_config_entry_diagnostics
@@ -132,6 +133,40 @@ async def test_refresh_service_and_unload(hass, setup_entry):
         )
     assert await hass.config_entries.async_unload(entry.entry_id)
     assert entry.entry_id not in hass.data[DOMAIN]
+
+
+async def test_setup_migrates_matching_legacy_email(hass, setup_entry):
+    entry, _ = setup_entry
+    hass.config_entries.async_update_entry(entry, unique_id="Private@Example.invalid")
+    original_entry_id = entry.entry_id
+    registry = er.async_get(hass)
+    battery = registry.async_get_or_create(
+        "sensor",
+        DOMAIN,
+        f"{original_entry_id}_ring_battery",
+        config_entry=entry,
+        suggested_object_id="my_oura_battery",
+    )
+
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.unique_id == "account-1"
+    assert entry.data["user_id"] == "account-1"
+    assert entry.entry_id == original_entry_id
+    assert hass.states.get(battery.entity_id).state == "0"
+
+
+@pytest.mark.parametrize(
+    ("unique_id", "stored_id"),
+    [("other@example.invalid", None), ("Private@Example.invalid", "other-account")],
+)
+async def test_setup_keeps_existing_account_binding(hass, setup_entry, unique_id, stored_id):
+    entry, _ = setup_entry
+    data = {**entry.data, **({"user_id": stored_id} if stored_id else {})}
+    hass.config_entries.async_update_entry(entry, unique_id=unique_id, data=data)
+
+    assert not await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.unique_id == unique_id
+    assert entry.data == data
 
 
 async def test_diagnostics_exclude_account_and_biometric_data(hass, setup_entry):

@@ -18,6 +18,7 @@ from .config_flow import OPTIONS_AUTO_RELOAD
 from .const import CONF_USE_SANDBOX, CONF_USE_WEBHOOKS, DEFAULT_UPDATE_INTERVAL_MIN, DOMAIN
 from .coordinator import OuraDataUpdateCoordinator
 from .data import latest_ring
+from .identity import entry_matches_account
 from .webhooks import WEBHOOK_STATE, OuraWebhooks
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -73,21 +74,23 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
     await coordinator.async_config_entry_first_refresh()
     personal = coordinator.data.payloads.get("personal_info", {})
-    user = personal.get("id") or entry.data.get("user_id") or entry.unique_id
+    expected = entry.data.get("user_id") or entry.unique_id
+    user = personal.get("id") or (expected if expected and "@" not in expected else None)
     if not user:
         raise ConfigEntryError(
             "Oura account identity is unavailable; allow personal information access"
         )
     user = str(user).lower()
-    if entry.unique_id and entry.unique_id != user:
+    email = personal.get("email")
+    if expected and not entry_matches_account(entry, user, email):
         raise ConfigEntryError("The Oura account does not match this integration entry")
     if any(
-        other.entry_id != entry.entry_id and other.unique_id == user
+        other.entry_id != entry.entry_id and entry_matches_account(other, user, email)
         for other in hass.config_entries.async_entries(DOMAIN)
     ):
         raise ConfigEntryError("This Oura account is already configured")
     # Adopt legacy entries without changing entry IDs or entity unique IDs.
-    if entry.unique_id is None or entry.data.get("user_id") != user:
+    if entry.unique_id != user or entry.data.get("user_id") != user:
         hass.config_entries.async_update_entry(
             entry, unique_id=user, data={**entry.data, "user_id": user}
         )
