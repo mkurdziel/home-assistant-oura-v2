@@ -9,7 +9,7 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_SCAN_INTERVAL, Platform
 from homeassistant.core import HomeAssistant, ServiceCall
-from homeassistant.exceptions import ConfigEntryError, ServiceValidationError
+from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryError, ServiceValidationError
 from homeassistant.helpers import config_entry_oauth2_flow, device_registry
 from homeassistant.helpers import config_validation as cv
 
@@ -83,7 +83,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     user = str(user).lower()
     email = personal.get("email")
     if expected and not entry_matches_account(entry, user, email):
-        raise ConfigEntryError("The Oura account does not match this integration entry")
+        raise ConfigEntryAuthFailed("The Oura account does not match this integration entry")
     if any(
         other.entry_id != entry.entry_id and entry_matches_account(other, user, email)
         for other in hass.config_entries.async_entries(DOMAIN)

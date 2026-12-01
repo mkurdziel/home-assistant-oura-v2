@@ -1,6 +1,7 @@
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from homeassistant.config_entries import SOURCE_REAUTH
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 
@@ -159,12 +160,18 @@ async def test_setup_migrates_matching_legacy_email(hass, setup_entry):
     ("unique_id", "stored_id"),
     [("other@example.invalid", None), ("Private@Example.invalid", "other-account")],
 )
-async def test_setup_keeps_existing_account_binding(hass, setup_entry, unique_id, stored_id):
+async def test_account_mismatch_requests_reauth_without_changing_binding(
+    hass, setup_entry, unique_id, stored_id
+):
     entry, _ = setup_entry
     data = {**entry.data, **({"user_id": stored_id} if stored_id else {})}
     hass.config_entries.async_update_entry(entry, unique_id=unique_id, data=data)
 
     assert not await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    [flow] = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+    assert flow["context"]["entry_id"] == entry.entry_id
+    assert flow["context"]["source"] == SOURCE_REAUTH
     assert entry.unique_id == unique_id
     assert entry.data == data
 
