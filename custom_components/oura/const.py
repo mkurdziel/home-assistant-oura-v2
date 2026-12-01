@@ -26,3 +26,4 @@ OAUTH_SCOPES_DEFAULT = [
 CONF_USE_SANDBOX = "use_sandbox"
 
 CONF_USE_WEBHOOKS = "use_webhooks"
+CONF_DEVICE_IDENTIFIER = "device_identifier"

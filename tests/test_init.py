@@ -1,11 +1,13 @@
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from homeassistant.config_entries import SOURCE_REAUTH
+from homeassistant.config_entries import SOURCE_REAUTH, SOURCE_RECONFIGURE, ConfigEntryState
+from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
-from custom_components.oura.const import DOMAIN
+from custom_components.oura.const import CONF_DEVICE_IDENTIFIER, DOMAIN
 from custom_components.oura.diagnostics import async_get_config_entry_diagnostics
 
 
@@ -174,6 +176,78 @@ async def test_account_mismatch_requests_reauth_without_changing_binding(
     assert flow["context"]["source"] == SOURCE_REAUTH
     assert entry.unique_id == unique_id
     assert entry.data == data
+
+
+@pytest.mark.parametrize("action", ["confirm", "cancel", "unverified", "duplicate"])
+async def test_restore_registered_account_preserves_entry_and_device(
+    hass, setup_entry, mock_config_entry, action
+):
+    entry, client = setup_entry
+    previous_data = {**entry.data, "user_id": "old-account"}
+    hass.config_entries.async_update_entry(entry, unique_id="old-account", data=previous_data)
+    devices = dr.async_get(hass)
+    active_device = devices.async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={(DOMAIN, "old-account")},
+        name="Existing Oura device",
+    )
+    if action != "unverified":
+        devices.async_get_or_create(
+            config_entry_id=entry.entry_id,
+            identifiers={(DOMAIN, "account-1")},
+            name="Previous Oura device",
+        )
+    if action == "duplicate":
+        other = mock_config_entry(domain=DOMAIN, unique_id="account-1", data=entry.data)
+        other.add_to_hass(hass)
+    registry = er.async_get(hass)
+    battery = registry.async_get_or_create(
+        "sensor",
+        DOMAIN,
+        f"{entry.entry_id}_ring_battery",
+        config_entry=entry,
+        suggested_object_id="my_oura_battery",
+        device_id=active_device.id,
+    )
+
+    assert not await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    with patch("custom_components.oura.config_flow.OuraApiClient", return_value=client):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id}
+        )
+        if action in ("confirm", "cancel"):
+            assert result["type"] == FlowResultType.FORM
+            result = await hass.config_entries.flow.async_configure(
+                result["flow_id"], {"confirm_restore": action == "confirm"}
+            )
+            await hass.async_block_till_done()
+
+    assert result["type"] == FlowResultType.ABORT
+    assert (
+        result["reason"]
+        == {
+            "confirm": "account_restored",
+            "cancel": "account_restore_cancelled",
+            "unverified": "account_restore_unavailable",
+            "duplicate": "already_configured",
+        }[action]
+    )
+    assert registry.async_get(battery.entity_id).id == battery.id
+    assert registry.async_get(battery.entity_id).device_id == active_device.id
+    if action == "confirm":
+        assert entry.state == ConfigEntryState.LOADED
+        assert entry.unique_id == entry.data["user_id"] == "account-1"
+        assert entry.data[CONF_DEVICE_IDENTIFIER] == f"entry:{entry.entry_id}"
+        assert entry.data["token"] == previous_data["token"]
+        assert devices.async_get(active_device.id).identifiers == {
+            (DOMAIN, f"entry:{entry.entry_id}")
+        }
+        assert hass.states.get(battery.entity_id).state == "0"
+    else:
+        assert entry.unique_id == "old-account"
+        assert entry.data == previous_data
+        assert devices.async_get(active_device.id).identifiers == {(DOMAIN, "old-account")}
 
 
 async def test_diagnostics_exclude_account_and_biometric_data(hass, setup_entry):

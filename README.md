@@ -59,6 +59,7 @@ Subscriptions are saved after creation, renewed before expiry, and retained acro
 - **Unknown entity:** the API returned no usable measurement in the lookback window. For example, no recent VO₂ estimate, bedtime recommendation, or completed main sleep may exist.
 - **Old values:** inspect `source_day` or `sample_time` and sync the Oura app.
 - **Authorization failure:** reconnect the same account using Home Assistant's reauthentication flow.
+- **Account ID mismatch after reconnecting:** use **Reconfigure** in the integration entry's menu to restore a previously registered Oura account using the saved authorization. Home Assistant verifies the prior device before offering to restore the entry and keep its entity IDs and history.
 - **Webhook failure:** verify the external HTTPS URL is reachable and inspect integration diagnostics. Polling continues during remote subscription failures.
 
 Download diagnostics from the integration menu to see collection availability, record counts, polling status, and webhook health. Diagnostics omit credentials, account identifiers, callback secrets, tag contents, and biometric payloads. Debug logging uses `custom_components.oura` and does not include API response bodies or credentials.

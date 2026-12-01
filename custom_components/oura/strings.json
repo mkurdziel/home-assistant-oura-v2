@@ -3,6 +3,11 @@
   "config": {
     "abort": {
       "already_configured": "This Oura account is already configured.",
+      "account_already_linked": "The saved Oura authorization already matches this entry.",
+      "account_restore_cancelled": "Oura account restore canceled.",
+      "account_restore_reauthenticate": "Home Assistant could not read your saved Oura authorization. Reconnect Oura and try again.",
+      "account_restore_unavailable": "Home Assistant could not verify the saved Oura authorization against the devices registered for this entry.",
+      "account_restored": "The saved Oura account was restored for this entry.",
       "cannot_connect": "Cannot connect to Oura. Try again later.",
       "cannot_identify_account": "Oura did not return an account identifier. Allow personal information access and try again.",
       "missing_personal_permission": "Allow personal information access so Home Assistant can identify your Oura account.",
@@ -28,6 +33,13 @@
       "reauth_confirm": {
         "title": "Reconnect Oura",
         "description": "Reconnect the same Oura account to restore access or update data permissions."
+      },
+      "reconfigure": {
+        "title": "Restore the previously linked Oura account",
+        "description": "The saved Oura authorization matches another Oura device already registered for this entry. Restore that account to the existing entry and keep its entity IDs and history.",
+        "data": {
+          "confirm_restore": "Restore the saved Oura account"
+        }
       }
     }
   },

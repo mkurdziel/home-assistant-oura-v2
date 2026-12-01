@@ -15,10 +15,16 @@ from homeassistant.helpers import config_validation as cv
 
 from .api import OuraApiClient, OuraApiError
 from .config_flow import OPTIONS_AUTO_RELOAD
-from .const import CONF_USE_SANDBOX, CONF_USE_WEBHOOKS, DEFAULT_UPDATE_INTERVAL_MIN, DOMAIN
+from .const import (
+    CONF_DEVICE_IDENTIFIER,
+    CONF_USE_SANDBOX,
+    CONF_USE_WEBHOOKS,
+    DEFAULT_UPDATE_INTERVAL_MIN,
+    DOMAIN,
+)
 from .coordinator import OuraDataUpdateCoordinator
 from .data import latest_ring
-from .identity import entry_matches_account
+from .identity import entity_device, entry_matches_account
 from .webhooks import WEBHOOK_STATE, OuraWebhooks
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -95,8 +101,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             entry, unique_id=user, data={**entry.data, "user_id": user}
         )
 
+    identifier = (DOMAIN, entry.data.get(CONF_DEVICE_IDENTIFIER, user))
+    if CONF_DEVICE_IDENTIFIER in entry.data and (device := entity_device(hass, entry)):
+        # Account recovery keeps the entity-bearing device and gives it an entry-scoped identifier.
+        if identifier not in device.identifiers:
+            registry = device_registry.async_get(hass)
+            registry.async_update_device(
+                device.id,
+                new_identifiers={pair for pair in device.identifiers if pair[0] != DOMAIN}
+                | {identifier},
+            )
     device_info = {
-        "identifiers": {(DOMAIN, user)},
+        "identifiers": {identifier},
         "manufacturer": "Oura",
         "name": "Oura V2",
         "configuration_url": "https://cloud.ouraring.com/",
